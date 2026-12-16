@@ -41,6 +41,24 @@ pipeline {
             }
         }
 
+        // NEW STAGE: Check Jenkins credentials
+        stage('Check Docker Credentials') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials-new1',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    powershell '''
+                        Write-Host "Username received: $env:DOCKER_USER"
+                        Write-Host "Token received: $([bool]$env:DOCKER_TOKEN)"
+                    '''
+                }
+            }
+        }
+
         stage('Docker Hub Login') {
             steps {
                 withCredentials([
