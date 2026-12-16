@@ -14,24 +14,28 @@ pipeline {
 
     stages {
 
+        // Stage 1: Checkout source code
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
+        // Stage 2: Maven build
         stage('Maven Build') {
             steps {
                 bat 'mvn -B clean package'
             }
         }
 
+        // Stage 3: Verify JAR file
         stage('Verify JAR') {
             steps {
                 bat 'dir target\\*.jar'
             }
         }
 
+        // Stage 4: Build Docker image
         stage('Docker Build') {
             steps {
                 bat '''
@@ -41,7 +45,7 @@ pipeline {
             }
         }
 
-        // Check credentials stored in Jenkins
+        // Stage 5: Check Jenkins credentials
         stage('Check Docker Credentials') {
             steps {
                 withCredentials([
@@ -52,12 +56,12 @@ pipeline {
                     )
                 ]) {
                     powershell '''
-                        Write-Host "Checking Jenkins Docker credentials..."
+                        Write-Host "Checking Docker credentials..."
                         Write-Host "Username received: $env:DOCKER_USER"
                         Write-Host "Token received: $([bool]$env:DOCKER_TOKEN)"
 
                         if ($env:DOCKER_USER -ne "rohansharma05") {
-                            throw "Incorrect Docker Hub username in Jenkins credentials"
+                            throw "Incorrect Docker Hub username"
                         }
 
                         if ([string]::IsNullOrWhiteSpace($env:DOCKER_TOKEN)) {
@@ -70,7 +74,7 @@ pipeline {
             }
         }
 
-        // Test Docker Hub authentication
+        // Stage 6: Docker Hub login
         stage('Docker Hub Login Test') {
             steps {
                 withCredentials([
@@ -80,24 +84,53 @@ pipeline {
                         passwordVariable: 'DOCKER_TOKEN'
                     )
                 ]) {
-                    bat '''
-                        @echo off
-                        echo Testing Docker Hub authentication...
+                    powershell '''
+                        $ErrorActionPreference = "Stop"
 
-                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
+                        $psi = New-Object System.Diagnostics.ProcessStartInfo
+                        $psi.FileName = "docker.exe"
+                        $psi.Arguments = "login --username $env:DOCKER_USER --password-stdin"
+                        $psi.UseShellExecute = $false
+                        $psi.RedirectStandardInput = $true
+                        $psi.RedirectStandardOutput = $true
+                        $psi.RedirectStandardError = $true
+                        $psi.CreateNoWindow = $true
 
-                        if errorlevel 1 (
-                            echo Docker Hub authentication failed.
-                            exit /b 1
-                        )
+                        $process = New-Object System.Diagnostics.Process
+                        $process.StartInfo = $psi
 
-                        echo Docker Hub authentication successful.
+                        [void]$process.Start()
+
+                        $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+                        $stderrTask = $process.StandardError.ReadToEndAsync()
+
+                        $process.StandardInput.WriteLine($env:DOCKER_TOKEN)
+                        $process.StandardInput.Close()
+
+                        $process.WaitForExit()
+
+                        $stdout = $stdoutTask.Result
+                        $stderr = $stderrTask.Result
+
+                        if ($stdout) {
+                            Write-Host $stdout
+                        }
+
+                        if ($process.ExitCode -ne 0) {
+                            if ($stderr) {
+                                Write-Host $stderr
+                            }
+
+                            throw "Docker Hub authentication failed"
+                        }
+
+                        Write-Host "Docker Hub login successful!"
                     '''
                 }
             }
         }
 
-        // Push image only after successful login
+        // Stage 7: Push image to Docker Hub
         stage('Docker Hub Push') {
             steps {
                 bat '''
