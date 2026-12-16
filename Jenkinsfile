@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -37,13 +38,22 @@ pipeline {
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
+                    powershell '''
+                        $ErrorActionPreference = "Stop"
+
+                        $env:DOCKER_TOKEN |
+                            docker login --username $env:DOCKER_USER --password-stdin
+
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker Hub login failed"
+                        }
+
+                        Write-Host "Docker Hub login successful!"
+                    '''
+
                     bat '''
-                        @echo off
-                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
-                        if errorlevel 1 exit /b 1
                         docker push %IMAGE_NAME%:%IMAGE_TAG%
                         if errorlevel 1 exit /b 1
-                        docker logout
                     '''
                 }
             }
@@ -54,10 +64,13 @@ pipeline {
         success {
             echo 'Application built and Docker image pushed successfully.'
         }
+
         failure {
             echo 'Pipeline failed. Check the Console Output.'
         }
+
         always {
+            bat 'docker logout'
             echo 'Pipeline execution finished.'
         }
     }
