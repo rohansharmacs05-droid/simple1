@@ -13,6 +13,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
@@ -28,6 +29,34 @@ pipeline {
         stage('Docker Build') {
             steps {
                 bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
+            }
+        }
+
+        // STEP 3: Verify Docker Credentials
+        stage('Verify Docker Credentials') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN'
+                )]) {
+                    powershell '''
+                        Write-Host "Checking Docker credentials..."
+
+                        Write-Host "Docker username: $env:DOCKER_USER"
+
+                        if ($env:DOCKER_USER -ne "rohansharma05") {
+                            throw "Incorrect Docker username"
+                        }
+
+                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_TOKEN)) {
+                            throw "Docker token is empty"
+                        }
+
+                        Write-Host "Docker token is present."
+                        Write-Host "Credential verification successful."
+                    '''
+                }
             }
         }
 
@@ -53,6 +82,7 @@ pipeline {
 
                     bat '''
                         docker push %IMAGE_NAME%:%IMAGE_TAG%
+
                         if errorlevel 1 exit /b 1
                     '''
                 }
