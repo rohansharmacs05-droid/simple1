@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -7,14 +6,8 @@ pipeline {
         maven 'Maven3'
     }
 
-    environment {
-        IMAGE_NAME = 'rohansharma05/dockerhub-java-app2'
-        IMAGE_TAG = 'latest'
-    }
-
     stages {
-
-        stage('Checkout') {
+        stage('Git Checkout') {
             steps {
                 checkout scm
             }
@@ -22,69 +15,30 @@ pipeline {
 
         stage('Build') {
             steps {
-                bat 'mvn -B clean package'
+                echo 'Building Java project'
+                bat 'mvn clean compile'
             }
         }
 
-        stage('Docker Build') {
+        stage('Test') {
             steps {
-                bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
+                echo 'Executing test cases'
+                bat 'mvn test'
             }
         }
 
-        // STEP 3: Verify Docker Credentials
-        stage('Verify Docker Credentials') {
+        stage('Package') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
-                )]) {
-                    powershell '''
-                        Write-Host "Checking Docker credentials..."
-
-                        Write-Host "Docker username: $env:DOCKER_USER"
-
-                        if ($env:DOCKER_USER -ne "rohansharma05") {
-                            throw "Incorrect Docker username"
-                        }
-
-                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_TOKEN)) {
-                            throw "Docker token is empty"
-                        }
-
-                        Write-Host "Docker token is present."
-                        Write-Host "Credential verification successful."
-                    '''
-                }
+                echo 'Creating application package'
+                bat 'mvn package'
             }
         }
 
-        stage('Docker Hub Login and Push') {
+        stage('SonarQube Analysis') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
-                )]) {
-                    powershell '''
-                        $ErrorActionPreference = "Stop"
-
-                        $env:DOCKER_TOKEN |
-                            docker login --username $env:DOCKER_USER --password-stdin
-
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Docker Hub login failed"
-                        }
-
-                        Write-Host "Docker Hub login successful!"
-                    '''
-
-                    bat '''
-                        docker push %IMAGE_NAME%:%IMAGE_TAG%
-
-                        if errorlevel 1 exit /b 1
-                    '''
+                echo 'Analyzing source code'
+                withSonarQubeEnv('SonarQube') {
+                    bat 'mvn sonar:sonar -Dsonar.projectKey=Jenkins-Calculator'
                 }
             }
         }
@@ -92,16 +46,10 @@ pipeline {
 
     post {
         success {
-            echo 'Application built and Docker image pushed successfully.'
+            echo 'Pipeline executed successfully'
         }
-
         failure {
-            echo 'Pipeline failed. Check the Console Output.'
-        }
-
-        always {
-            bat 'docker logout'
-            echo 'Pipeline execution finished.'
+            echo 'Pipeline execution failed'
         }
     }
 }
