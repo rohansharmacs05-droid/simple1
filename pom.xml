@@ -16,7 +16,7 @@
     <maven.compiler.source>17</maven.compiler.source>
     <maven.compiler.target>17</maven.compiler.target>
 
-    <sonar.projectKey>Jekins-Calculator1</sonar.projectKey>
+    <sonar.projectKey>Jekins-Calculator2</sonar.projectKey>
     <sonar.projectName>Jenkins-Calculator</sonar.projectName>
     <sonar.host.url>http://localhost:9000</sonar.host.url>
   </properties>
