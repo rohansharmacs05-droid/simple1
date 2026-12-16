@@ -10,7 +10,6 @@ pipeline {
     environment {
         IMAGE_NAME = 'rohansharma05/dockerhub-java-app2'
         IMAGE_TAG = 'latest'
-        DOCKER_CREDENTIALS = 'dockerhub-credentials-new1'
     }
 
     stages {
@@ -51,16 +50,26 @@ pipeline {
                         passwordVariable: 'DOCKER_TOKEN'
                     )
                 ]) {
-                    bat '''
-                        @echo off
-                        docker logout
+                    powershell '''
+                        $ErrorActionPreference = "Stop"
 
-                        echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
+                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_USER)) {
+                            throw "Docker username is empty"
+                        }
 
-                        if errorlevel 1 (
-                            echo Docker Hub Login Failed
-                            exit /b 1
-                        )
+                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_TOKEN)) {
+                            throw "Docker token is empty"
+                        }
+
+                        $env:DOCKER_TOKEN | docker login `
+                            --username $env:DOCKER_USER `
+                            --password-stdin
+
+                        if ($LASTEXITCODE -ne 0) {
+                            throw "Docker Hub authentication failed"
+                        }
+
+                        Write-Host "Docker Hub login successful"
                     '''
                 }
             }
@@ -70,11 +79,7 @@ pipeline {
             steps {
                 bat '''
                     docker push %IMAGE_NAME%:%IMAGE_TAG%
-
-                    if errorlevel 1 (
-                        echo Docker Hub Push Failed
-                        exit /b 1
-                    )
+                    if errorlevel 1 exit /b 1
                 '''
             }
         }
@@ -82,16 +87,16 @@ pipeline {
 
     post {
         success {
-            echo 'SUCCESS: Application built and Docker image pushed!'
+            echo 'SUCCESS: Docker image pushed successfully!'
         }
 
         failure {
-            echo 'FAILURE: Pipeline failed. Check Console Output.'
+            echo 'FAILURE: Check the failed pipeline stage.'
         }
 
         always {
             bat 'docker logout'
-            echo 'Pipeline execution finished.'
+            echo 'Pipeline execution completed.'
         }
     }
 }
