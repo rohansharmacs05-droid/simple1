@@ -2,12 +2,12 @@ pipeline {
     agent any
 
     tools {
-        jdk 'JDK17'
+        jdk 'JDK25'
         maven 'Maven3'
     }
 
     environment {
-        IMAGE_NAME = 'DOCKERHUB_USERNAME/dockerhub-java-app'
+        IMAGE_NAME = 'rohansharma05/dockerhub-java-app2'
         IMAGE_TAG = 'latest'
     }
 
@@ -33,7 +33,7 @@ pipeline {
         stage('Docker Hub Login and Push') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
+                    credentialsId: 'dockerhub-credentials-new',
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
