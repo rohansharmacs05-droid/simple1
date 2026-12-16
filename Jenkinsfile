@@ -10,6 +10,7 @@ pipeline {
     environment {
         IMAGE_NAME = 'rohansharma05/dockerhub-java-app2'
         IMAGE_TAG = 'latest'
+        DOCKER_CREDENTIALS = 'dockerhub-credentials-new1'
     }
 
     stages {
@@ -34,7 +35,10 @@ pipeline {
 
         stage('Docker Build') {
             steps {
-                bat 'docker build --no-cache -t %IMAGE_NAME%:%IMAGE_TAG% .'
+                bat '''
+                    docker build -t %IMAGE_NAME%:%IMAGE_TAG% .
+                    if errorlevel 1 exit /b 1
+                '''
             }
         }
 
@@ -49,8 +53,14 @@ pipeline {
                 ]) {
                     bat '''
                         @echo off
+                        docker logout
+
                         echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
-                        if errorlevel 1 exit /b 1
+
+                        if errorlevel 1 (
+                            echo Docker Hub Login Failed
+                            exit /b 1
+                        )
                     '''
                 }
             }
@@ -60,20 +70,23 @@ pipeline {
             steps {
                 bat '''
                     docker push %IMAGE_NAME%:%IMAGE_TAG%
-                    if errorlevel 1 exit /b 1
+
+                    if errorlevel 1 (
+                        echo Docker Hub Push Failed
+                        exit /b 1
+                    )
                 '''
             }
         }
-
     }
 
     post {
         success {
-            echo 'SUCCESS: Maven build completed and Docker image pushed to Docker Hub!'
+            echo 'SUCCESS: Application built and Docker image pushed!'
         }
 
         failure {
-            echo 'FAILURE: Pipeline failed. Check the Console Output.'
+            echo 'FAILURE: Pipeline failed. Check Console Output.'
         }
 
         always {
