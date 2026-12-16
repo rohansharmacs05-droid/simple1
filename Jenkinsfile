@@ -28,14 +28,14 @@ pipeline {
             }
         }
 
-        // Stage 3: Verify JAR file
+        // Stage 3: Verify JAR
         stage('Verify JAR') {
             steps {
                 bat 'dir target\\*.jar'
             }
         }
 
-        // Stage 4: Build Docker image
+        // Stage 4: Docker build
         stage('Docker Build') {
             steps {
                 bat '''
@@ -74,7 +74,34 @@ pipeline {
             }
         }
 
-        // Stage 6: Docker Hub login
+        // Stage 6: Check token fingerprint
+        stage('Check Token Fingerprint') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials-new1',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+                    powershell '''
+                        $bytes = [System.Text.Encoding]::UTF8.GetBytes($env:DOCKER_TOKEN)
+                        $sha = [System.Security.Cryptography.SHA256]::Create()
+
+                        try {
+                            $hash = $sha.ComputeHash($bytes)
+                            $fingerprint = [BitConverter]::ToString($hash).Replace("-", "")
+                            Write-Host "Jenkins token fingerprint: $fingerprint"
+                        }
+                        finally {
+                            $sha.Dispose()
+                        }
+                    '''
+                }
+            }
+        }
+
+        // Stage 7: Docker Hub login test
         stage('Docker Hub Login Test') {
             steps {
                 withCredentials([
@@ -130,7 +157,7 @@ pipeline {
             }
         }
 
-        // Stage 7: Push image to Docker Hub
+        // Stage 8: Push Docker image
         stage('Docker Hub Push') {
             steps {
                 bat '''
