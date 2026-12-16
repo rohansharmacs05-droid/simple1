@@ -1,30 +1,29 @@
-
 package vvce.simple1;
 
-public class App {
+public class Calculator {
 
     public int add(int a, int b) {
         return a + b;
     }
 
-    public int sub(int a, int b) {
+    public int subtract(int a, int b) {
         return a - b;
     }
 
-    public boolean isPositive(int number) {
-        if (number > 0) {
-            return true;
-        } else if (number < 0) {
-            return false;
-        } else {
-            return false;
+    public int multiply(int a, int b) {
+        return a * b;
+    }
+
+    public int divide(int a, int b) {
+        if (b == 0) {
+            throw new ArithmeticException("Cannot divide by zero");
         }
+        return a / b;
     }
 
     public static void main(String[] args) {
-        App app = new App();
+        Calculator c = new Calculator();
 
-        System.out.println(app.add(5, 6));
-        System.out.println(app.sub(5, 6));
+        System.out.println("Addition: " + c.add(10, 20));
     }
 }
