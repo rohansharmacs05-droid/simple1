@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -12,52 +13,71 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        stage('Build') {
+        stage('Maven Build') {
             steps {
                 bat 'mvn -B clean package'
             }
         }
 
-        stage('Docker Build') {
+        stage('Verify JAR') {
             steps {
-                bat 'docker build -t %IMAGE_NAME%:%IMAGE_TAG% .'
+                bat 'dir target\\*.jar'
             }
         }
 
-        stage('Docker Hub Login and Push') {
+        stage('Docker Build') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials-new1',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
-                )]) {
+                bat 'docker build --no-cache -t %IMAGE_NAME%:%IMAGE_TAG% .'
+            }
+        }
+
+        stage('Docker Hub Login') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials-new1',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
                     bat '''
                         @echo off
                         echo %DOCKER_TOKEN% | docker login -u %DOCKER_USER% --password-stdin
                         if errorlevel 1 exit /b 1
-                        docker push %IMAGE_NAME%:%IMAGE_TAG%
-                        if errorlevel 1 exit /b 1
-                        docker logout
                     '''
                 }
             }
         }
+
+        stage('Docker Hub Push') {
+            steps {
+                bat '''
+                    docker push %IMAGE_NAME%:%IMAGE_TAG%
+                    if errorlevel 1 exit /b 1
+                '''
+            }
+        }
+
     }
 
     post {
         success {
-            echo 'Application built and Docker image pushed successfully.'
+            echo 'SUCCESS: Maven build completed and Docker image pushed to Docker Hub!'
         }
+
         failure {
-            echo 'Pipeline failed. Check the Console Output.'
+            echo 'FAILURE: Pipeline failed. Check the Console Output.'
         }
+
         always {
+            bat 'docker logout'
             echo 'Pipeline execution finished.'
         }
     }
