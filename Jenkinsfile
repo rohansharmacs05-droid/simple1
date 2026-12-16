@@ -14,24 +14,28 @@ pipeline {
 
     stages {
 
+        // Stage 1: Checkout source code
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
+        // Stage 2: Build Java project using Maven
         stage('Maven Build') {
             steps {
                 bat 'mvn -B clean package'
             }
         }
 
+        // Stage 3: Verify generated JAR
         stage('Verify JAR') {
             steps {
                 bat 'dir target\\*.jar'
             }
         }
 
+        // Stage 4: Build Docker image
         stage('Docker Build') {
             steps {
                 bat '''
@@ -41,7 +45,7 @@ pipeline {
             }
         }
 
-        // NEW STAGE: Check Jenkins credentials
+        // Stage 5: Check Jenkins Docker credentials
         stage('Check Docker Credentials') {
             steps {
                 withCredentials([
@@ -59,6 +63,7 @@ pipeline {
             }
         }
 
+        // Stage 6: Login to Docker Hub
         stage('Docker Hub Login') {
             steps {
                 withCredentials([
@@ -68,31 +73,18 @@ pipeline {
                         passwordVariable: 'DOCKER_TOKEN'
                     )
                 ]) {
-                    powershell '''
-                        $ErrorActionPreference = "Stop"
-
-                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_USER)) {
-                            throw "Docker username is empty"
-                        }
-
-                        if ([string]::IsNullOrWhiteSpace($env:DOCKER_TOKEN)) {
-                            throw "Docker token is empty"
-                        }
-
-                        $env:DOCKER_TOKEN | docker login `
-                            --username $env:DOCKER_USER `
-                            --password-stdin
-
-                        if ($LASTEXITCODE -ne 0) {
-                            throw "Docker Hub authentication failed"
-                        }
-
-                        Write-Host "Docker Hub login successful"
+                    bat '''
+                        @echo off
+                        echo Logging in to Docker Hub...
+                        echo %DOCKER_TOKEN% | docker login --username %DOCKER_USER% --password-stdin
+                        if errorlevel 1 exit /b 1
+                        echo Docker Hub login successful!
                     '''
                 }
             }
         }
 
+        // Stage 7: Push Docker image to Docker Hub
         stage('Docker Hub Push') {
             steps {
                 bat '''
@@ -105,11 +97,11 @@ pipeline {
 
     post {
         success {
-            echo 'SUCCESS: Docker image pushed successfully!'
+            echo 'SUCCESS: Maven build completed and Docker image pushed successfully!'
         }
 
         failure {
-            echo 'FAILURE: Check the failed pipeline stage.'
+            echo 'FAILURE: Pipeline failed. Check the Console Output.'
         }
 
         always {
