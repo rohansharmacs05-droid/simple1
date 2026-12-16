@@ -33,7 +33,7 @@ pipeline {
         stage('Docker Hub Login and Push') {
             steps {
                 withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials-new',
+                    credentialsId: 'dockerhub-credentials-new1',
                     usernameVariable: 'DOCKER_USER',
                     passwordVariable: 'DOCKER_TOKEN'
                 )]) {
